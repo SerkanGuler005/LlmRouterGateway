@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LlmRouterGateway.Api/LlmRouterGateway.Api.csproj" />
+    <Project Path="src/LlmRouterGateway.Application/LlmRouterGateway.Application.csproj" />
+    <Project Path="src/LlmRouterGateway.Domain/LlmRouterGateway.Domain.csproj" />
+    <Project Path="src/LlmRouterGateway.Infrastructure/LlmRouterGateway.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LlmRouterGateway.Tests/LlmRouterGateway.Tests.csproj" />
+  </Folder>
+</Solution>
