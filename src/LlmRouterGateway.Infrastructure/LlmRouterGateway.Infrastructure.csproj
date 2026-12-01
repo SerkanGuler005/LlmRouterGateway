@@ -1,6 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="11.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\LlmRouterGateway.Application\LlmRouterGateway.Application.csproj" />
     <ProjectReference Include="..\LlmRouterGateway.Domain\LlmRouterGateway.Domain.csproj" />
   </ItemGroup>

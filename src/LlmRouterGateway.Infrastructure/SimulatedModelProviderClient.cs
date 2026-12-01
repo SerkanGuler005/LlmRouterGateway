@@ -15,8 +15,6 @@ public sealed class SimulatedModelProviderClient : IModelProviderClient
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
-    public string ProviderName => "SimulatedGateway";
-
     public bool SupportsModel(string modelId) => _supportedModels.Contains(modelId);
 
     public void SetForcedError(string modelId, string? errorCode)

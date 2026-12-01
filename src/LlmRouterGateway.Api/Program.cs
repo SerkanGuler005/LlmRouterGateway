@@ -1,30 +1,63 @@
+using System.Diagnostics;
+using LlmRouterGateway.Api.Dashboard;
 using LlmRouterGateway.Application;
 using LlmRouterGateway.Domain;
 using LlmRouterGateway.Infrastructure;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var models = DefaultModelCatalog.CreateDefaultModels();
-var provider = new SimulatedModelProviderClient(models.Select(m => m.ModelId));
+var useSimulated = builder.Configuration.GetValue<bool>("GatewayProviders:UseSimulatedProvider");
+var models = DefaultModelCatalog.CreateDefaultModels(
+    useSimulated ? "SimulatedGateway" : "OpenAiCompatible");
+var modelIds = models.Select(m => m.ModelId).ToArray();
 
 builder.Services.AddSingleton(models);
 builder.Services.AddSingleton<IReadOnlyList<ModelProfile>>(models);
-builder.Services.AddSingleton(provider);
-builder.Services.AddSingleton<IModelProviderClient>(provider);
+builder.Services.AddSingleton<DashboardActivityStore>();
+
+builder.Services.Configure<ProviderOptions>(builder.Configuration.GetSection("Provider"));
+builder.Services.Configure<GatewayProvidersOptions>(builder.Configuration.GetSection("GatewayProviders"));
+builder.Services.AddHttpClient(nameof(OpenAiCompatibleProviderClient));
+
+builder.Services.AddSingleton(_ => new SimulatedModelProviderClient(modelIds));
+builder.Services.AddSingleton(sp =>
+    new OpenAiCompatibleProviderClient(
+        sp.GetRequiredService<IHttpClientFactory>(),
+        sp.GetRequiredService<IOptions<GatewayProvidersOptions>>(),
+        modelIds));
+
+builder.Services.AddSingleton<IModelProviderClient>(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<GatewayProvidersOptions>>().Value;
+    return options.UseSimulatedProvider
+        ? sp.GetRequiredService<SimulatedModelProviderClient>()
+        : sp.GetRequiredService<OpenAiCompatibleProviderClient>();
+});
+
 builder.Services.AddSingleton<IComplexityAnalyzer, HeuristicComplexityAnalyzer>();
 builder.Services.AddSingleton<IRoutingPolicy, TieredRoutingPolicy>();
 builder.Services.AddSingleton<ICircuitBreakerService>(_ =>
     new InMemoryCircuitBreakerService(failureThreshold: 2, openDuration: TimeSpan.FromSeconds(20)));
 builder.Services.AddSingleton<LlmRouterService>();
-builder.Services.AddSingleton(TimeProvider.System); 
+builder.Services.AddSingleton(TimeProvider.System);
+
 var app = builder.Build();
+
+app.MapDashboardEndpoints();
 
 app.MapPost("/v1/chat/completions", async (
     ChatRequest request,
     LlmRouterService router,
+    DashboardActivityStore activity,
     CancellationToken cancellationToken) =>
 {
+    var sw = Stopwatch.StartNew();
     var result = await router.RouteAndCompleteAsync(request, cancellationToken);
+    sw.Stop();
+
+    activity.Add(request, result, sw.ElapsedMilliseconds);
+
     return result.IsSuccess
         ? Results.Ok(result)
         : Results.Json(result, statusCode: StatusCodes.Status503ServiceUnavailable);

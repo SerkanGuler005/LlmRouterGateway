@@ -1,15 +1,17 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
     <ProjectReference Include="..\LlmRouterGateway.Application\LlmRouterGateway.Application.csproj" />
     <ProjectReference Include="..\LlmRouterGateway.Infrastructure\LlmRouterGateway.Infrastructure.csproj" />
     <ProjectReference Include="..\LlmRouterGateway.Domain\LlmRouterGateway.Domain.csproj" />
+	<EmbeddedResource Include="Dashboard\dashboard.html" />
   </ItemGroup>
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>3eeb9ecb-c10c-47a1-97a9-088a71733564</UserSecretsId>
   </PropertyGroup>
 
 </Project>

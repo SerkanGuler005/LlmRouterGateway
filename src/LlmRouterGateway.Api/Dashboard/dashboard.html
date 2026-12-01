@@ -1,0 +1,617 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LLM Router Gateway — Mini Dashboard</title>
+    <style>
+        :root {
+            --bg: #0b1020;
+            --panel: #121a30;
+            --panel-2: #18223d;
+            --border: #263459;
+            --text: #e6ecff;
+            --muted: #93a4d4;
+            --accent: #4f8cff;
+            --ok: #22c55e;
+            --warn: #f59e0b;
+            --err: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Segoe UI, system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1320px;
+            margin: 0 auto;
+            display: grid;
+            gap: 16px;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 18px;
+        }
+
+            header h1 {
+                margin: 0;
+                font-size: 18px;
+            }
+
+            header small {
+                color: var(--muted);
+            }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 980px) {
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+            .card h2 {
+                margin: 0 0 12px;
+                font-size: 15px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+
+        label {
+            display: block;
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            background: var(--panel-2);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 13px;
+        }
+
+        textarea {
+            min-height: 92px;
+            resize: vertical;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 120px;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .sim-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .btn-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        button {
+            background: var(--accent);
+            color: #fff;
+            border: 0;
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+            button.secondary {
+                background: var(--panel-2);
+                color: var(--text);
+                border: 1px solid var(--border);
+            }
+
+            button:disabled {
+                opacity: 0.55;
+                cursor: not-allowed;
+            }
+
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .chip {
+            font-size: 11px;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: var(--panel-2);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            cursor: pointer;
+        }
+
+            .chip:hover {
+                color: var(--text);
+                border-color: var(--accent);
+            }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .metric {
+            background: var(--panel-2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px;
+        }
+
+            .metric .k {
+                font-size: 11px;
+                color: var(--muted);
+            }
+
+            .metric .v {
+                font-size: 15px;
+                font-weight: 700;
+                margin-top: 2px;
+            }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .b-ok {
+            background: rgba(34,197,94,.16);
+            color: #86efac;
+        }
+
+        .b-warn {
+            background: rgba(245,158,11,.18);
+            color: #fcd34d;
+        }
+
+        .b-err {
+            background: rgba(239,68,68,.18);
+            color: #fca5a5;
+        }
+
+        .attempts-list {
+            display: grid;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .attempt-item {
+            background: var(--panel-2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 12px;
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        pre.output {
+            background: #070b16;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-size: 12.5px;
+            max-height: 320px;
+            overflow: auto;
+            margin: 0;
+        }
+
+        .circuits-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 10px;
+        }
+
+        .cb-card {
+            background: var(--panel-2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 12px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 8px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        tr.clickable {
+            cursor: pointer;
+        }
+
+            tr.clickable:hover {
+                background: var(--panel-2);
+            }
+
+        .muted {
+            color: var(--muted);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>LLM Router Gateway — Mini Dashboard</h1>
+                <small>Katmanlı yönlendirme, deneme gecikmeleri, circuit breaker ve istek geçmişi</small>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+                <span id="liveStatus" class="muted" style="font-size:12px;">Hazır</span>
+                <button class="secondary" onclick="refreshAll()">Yenile</button>
+            </div>
+        </header>
+
+        <div class="grid-2">
+            <section class="card">
+                <h2>Canlı İstek Gönder</h2>
+                <div class="chips">
+                    <span class="chip" onclick="setPreset('fast-mini', 'Tek cümlede merhaba de.')">Hızlı (fast-mini)</span>
+                    <span class="chip" onclick="setPreset('balanced-pro', 'REST ve gRPC farkını 3 maddede özetle.')">Dengeli (balanced-pro)</span>
+                    <span class="chip" onclick="setPreset('reasoning-max', 'Bir mikroservis mimarisinde circuit breaker deseninin avantajlarını, olası tuzaklarını ve retry/timeout etkileşimini adım adım analiz et.')">Derin Analiz (reasoning-max)</span>
+                </div>
+
+                <div class="row">
+                    <div>
+                        <label>Model / Katman</label>
+                        <select id="modelSelect">
+                            <option value="fast-mini">fast-mini</option>
+                            <option value="balanced-pro">balanced-pro</option>
+                            <option value="reasoning-max">reasoning-max</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Tenant ID</label>
+                        <input id="tenantInput" value="demo-tenant" />
+                    </div>
+                    <div>
+                        <label>Toplam Süre</label>
+                        <input id="totalElapsed" value="-" readonly />
+                    </div>
+                </div>
+
+                <label>Prompt</label>
+                <textarea id="promptInput" placeholder="Test etmek istediğin prompt'u yaz...">Tek cümlede merhaba de.</textarea>
+
+                <div class="btn-bar">
+                    <button id="sendBtn" onclick="sendCompletion()">İstek Gönder</button>
+                    <button class="secondary" onclick="clearResult()">Temizle</button>
+                </div>
+
+                <hr style="border:0;border-top:1px solid var(--border);margin:16px 0;" />
+                <h2>Hata Simülasyonu (/v1/admin/simulate-error)</h2>
+                <div class="sim-row">
+                    <select id="simModel">
+                        <option value="fast-mini">fast-mini</option>
+                        <option value="balanced-pro">balanced-pro</option>
+                        <option value="reasoning-max">reasoning-max</option>
+                    </select>
+                    <select id="simError">
+                        <option value="">Hata Simülasyonunu Kaldır (null)</option>
+                        <option value="503">503 (Service Unavailable)</option>
+                        <option value="408">408 (Timeout)</option>
+                        <option value="429">429 (Rate Limit)</option>
+                    </select>
+                    <button class="secondary" onclick="applySimulation()">Uygula</button>
+                </div>
+                <div id="simMsg" class="muted" style="font-size:12px;margin-top:6px;"></div>
+            </section>
+
+            <section class="card">
+                <h2>Yönlendirme & Sağlayıcı Çıktısı</h2>
+                <div class="metrics">
+                    <div class="metric"><div class="k">Seçilen Model</div><div class="v" id="mModel">-</div></div>
+                    <div class="metric"><div class="k">Katman (Tier)</div><div class="v" id="mTier">-</div></div>
+                    <div class="metric"><div class="k">Karmaşıklık Skoru</div><div class="v" id="mScore">-</div></div>
+                    <div class="metric"><div class="k">Durum</div><div class="v" id="mSuccess">-</div></div>
+                </div>
+                <div class="muted" style="font-size:12px;margin-bottom:10px;">
+                    <strong>Gerekçe:</strong> <span id="mReason">-</span>
+                </div>
+
+                <label>Denemeler (Attempts)</label>
+                <div id="attemptsBox" class="attempts-list">
+                    <div class="muted" style="font-size:12px;">Henüz istek gönderilmedi.</div>
+                </div>
+
+                <label>Yanıt İçeriği / Ham JSON</label>
+                <pre id="outputBox" class="output">Henüz çıktı yok.</pre>
+            </section>
+        </div>
+
+        <section class="card">
+            <h2>
+                <span>Circuit Breaker Durumu (/v1/circuits)</span>
+                <span class="muted" style="font-size:12px;">Her 5 sn'de otomatik yenilenir</span>
+            </h2>
+            <div id="circuitsBox" class="circuits-grid">
+                <div class="muted" style="font-size:12px;">Yükleniyor...</div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>Son İstekler Geçmişi</h2>
+            <div style="overflow:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Saat (UTC)</th>
+                            <th>Tenant</th>
+                            <th>İstenen</th>
+                            <th>Seçilen</th>
+                            <th>Skor</th>
+                            <th>Süre</th>
+                            <th>Sonuç</th>
+                            <th>Prompt</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyBody">
+                        <tr><td colspan="8" class="muted">Kayıt yok.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <script>
+    function setPreset(model, prompt) {
+      document.getElementById('modelSelect').value = model;
+      document.getElementById('promptInput').value = prompt;
+    }
+
+    function clearResult() {
+      document.getElementById('mModel').textContent = '-';
+      document.getElementById('mTier').textContent = '-';
+      document.getElementById('mScore').textContent = '-';
+      document.getElementById('mSuccess').textContent = '-';
+      document.getElementById('mReason').textContent = '-';
+      document.getElementById('totalElapsed').value = '-';
+      document.getElementById('attemptsBox').innerHTML = '<div class="muted" style="font-size:12px;">Temizlendi.</div>';
+      document.getElementById('outputBox').textContent = 'Henüz çıktı yok.';
+    }
+
+    async function sendCompletion() {
+      const btn = document.getElementById('sendBtn');
+      const live = document.getElementById('liveStatus');
+      btn.disabled = true;
+      live.textContent = 'İstek işleniyor...';
+      const t0 = performance.now();
+
+      try {
+        const body = {
+          model: document.getElementById('modelSelect').value,
+          tenantId: document.getElementById('tenantInput').value,
+          prompt: document.getElementById('promptInput').value
+        };
+        const res = await fetch('/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        const elapsed = Math.round(performance.now() - t0);
+        document.getElementById('totalElapsed').value = elapsed + ' ms';
+        renderResult(data);
+        await Promise.all([loadCircuits(), loadHistory()]);
+      } catch (err) {
+        document.getElementById('outputBox').textContent = 'Hata: ' + err.message;
+      } finally {
+        btn.disabled = false;
+        live.textContent = 'Güncel: ' + new Date().toLocaleTimeString('tr-TR');
+      }
+    }
+
+    function renderResult(data) {
+      document.getElementById('mModel').textContent = data.selectedModelId ?? '-';
+      document.getElementById('mTier').textContent = data.selectedTier ?? '-';
+      document.getElementById('mScore').textContent = data.complexityScore ?? '-';
+      document.getElementById('mSuccess').innerHTML = data.isSuccess
+        ? '<span class="badge b-ok">Başarılı</span>'
+        : '<span class="badge b-err">Hatalı</span>';
+      document.getElementById('mReason').textContent = data.routingReason ?? '-';
+
+      const attempts = Array.isArray(data.attempts) ? data.attempts : [];
+      const attemptsBox = document.getElementById('attemptsBox');
+      if (attempts.length === 0) {
+        attemptsBox.innerHTML = '<div class="muted" style="font-size:12px;">Deneme kaydı yok.</div>';
+      } else {
+        attemptsBox.innerHTML = attempts.map((a, i) => {
+          const badge = a.skippedByCircuitBreaker
+            ? '<span class="badge b-warn">Circuit Skipped</span>'
+            : (a.succeeded ? '<span class="badge b-ok">OK</span>' : '<span class="badge b-err">Fail</span>');
+          const errInfo = a.errorCode || a.errorMessage
+            ? `<div class="muted" style="margin-top:4px;">${a.errorCode ?? ''} ${a.errorMessage ?? ''}</div>`
+            : '';
+          return `
+            <div class="attempt-item">
+              <div>
+                <strong>#${i + 1} ${a.modelId}</strong> <span class="muted">(${a.providerName ?? '-'})</span>
+                ${errInfo}
+              </div>
+              <div style="text-align:right;">
+                ${badge}
+                <div class="muted" style="margin-top:4px;">${a.latencyMs ?? 0} ms</div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      document.getElementById('outputBox').textContent = data.content
+        ? data.content + '\n\n--- JSON ---\n' + JSON.stringify(data, null, 2)
+        : JSON.stringify(data, null, 2);
+    }
+
+    async function applySimulation() {
+      const modelId = document.getElementById('simModel').value;
+      const rawErr = document.getElementById('simError').value;
+      const errorCode = rawErr === '' ? null : rawErr;
+      const res = await fetch('/v1/admin/simulate-error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ modelId, errorCode })
+      });
+      const out = await res.json();
+      document.getElementById('simMsg').textContent =
+        `Güncellendi -> Model: ${out.modelId}, ErrorCode: ${out.errorCode ?? 'null'}`;
+    }
+function normalizeCircuitState(rawState) {
+    if (typeof rawState === 'number') {
+        const map = { 0: 'Closed', 1: 'Open', 2: 'HalfOpen' };
+        return map[rawState] ?? `State(${rawState})`;
+    }
+    if (!rawState) return 'Unknown';
+    const s = String(rawState);
+    const lower = s.toLowerCase();
+    if (lower.includes('half')) return 'HalfOpen';
+    if (lower.includes('open')) return 'Open';
+    if (lower.includes('clos')) return 'Closed';
+    return s;
+}
+
+async function loadCircuits() {
+    const box = document.getElementById('circuitsBox');
+    try {
+        const res = await fetch('/v1/circuits');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const items = await res.json();
+        const list = Array.isArray(items) ? items : Object.values(items);
+        if (!list.length) {
+            box.innerHTML = '<div class="muted" style="font-size:12px;">Devre kaydı bulunamadı.</div>';
+            return;
+        }
+        box.innerHTML = list.map(c => {
+            const rawState = c.status ?? c.Status ?? c.state ?? c.State;
+            const state = normalizeCircuitState(rawState);
+            const cls = state === 'Open' ? 'b-err' : (state === 'HalfOpen' ? 'b-warn' : 'b-ok');
+            const key = c.modelId ?? c.ModelId ?? c.key ?? c.Key ?? '-';
+            const failures = c.consecutiveFailures ?? c.ConsecutiveFailures ?? 0;
+            const retryAfter = c.retryAfterUtc ?? c.RetryAfterUtc ?? c.openedAtUtc ?? c.OpenedAtUtc ?? '-';
+            const lastErr = c.lastError ?? c.LastError;
+            return `
+            <div class="cb-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>${escapeHtml(String(key))}</strong>
+                <span class="badge ${cls}">${escapeHtml(state)}</span>
+              </div>
+              <div class="muted" style="margin-top:6px;">Ardışık Hata: ${escapeHtml(String(failures))}</div>
+              <div class="muted">Retry After: ${escapeHtml(String(retryAfter ?? '-'))}</div>
+              ${lastErr ? `<div class="muted">Son Hata: ${escapeHtml(String(lastErr))}</div>` : ''}
+            </div>`;
+        }).join('');
+    } catch (err) {
+        box.innerHTML = `<div class="muted" style="font-size:12px;">Circuit verisi alınamadı (${escapeHtml(err.message)}).</div>`;
+    }
+}
+
+    async function loadHistory() {
+      const tbody = document.getElementById('historyBody');
+      try {
+        const res = await fetch('/v1/activity');
+        const items = await res.json();
+        if (!Array.isArray(items) || items.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="muted">Kayıt yok.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = items.map((x, idx) => {
+          const r = x.response ?? {};
+          const ok = r.isSuccess ? '<span class="badge b-ok">OK</span>' : '<span class="badge b-err">Err</span>';
+          const timeStr = new Date(x.timestampUtc).toISOString().substring(11, 19);
+          return `
+            <tr class="clickable" onclick="selectHistory(${idx})">
+              <td>${timeStr}</td>
+              <td>${x.tenantId ?? '-'}</td>
+              <td>${x.requestedModel ?? '-'}</td>
+              <td>${r.selectedModelId ?? '-'}</td>
+              <td>${r.complexityScore ?? '-'}</td>
+              <td>${x.elapsedMs} ms</td>
+              <td>${ok}</td>
+              <td>${escapeHtml(x.promptPreview ?? '')}</td>
+            </tr>`;
+        }).join('');
+        window.__historyItems = items;
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="8" class="muted">Geçmiş alınamadı.</td></tr>';
+      }
+    }
+
+    function selectHistory(idx) {
+      const item = (window.__historyItems || [])[idx];
+      if (!item || !item.response) return;
+      document.getElementById('totalElapsed').value = item.elapsedMs + ' ms';
+      renderResult(item.response);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadCircuits(), loadHistory()]);
+      document.getElementById('liveStatus').textContent = 'Güncel: ' + new Date().toLocaleTimeString('tr-TR');
+    }
+
+    refreshAll();
+    setInterval(loadCircuits, 5000);
+    </script>
+</body>
+</html>

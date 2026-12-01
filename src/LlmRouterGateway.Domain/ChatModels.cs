@@ -5,6 +5,7 @@ public sealed record ChatRequest(
     string Prompt,
     string? TaskType = null,
     string? PreferredModelId = null,
+    string? Model = null,
     int MaxFallbackHops = 2);
 
 public sealed record RoutingDecision(

@@ -22,7 +22,6 @@ public interface ICircuitBreakerService
 
 public interface IModelProviderClient
 {
-    string ProviderName { get; }
     bool SupportsModel(string modelId);
     Task<ProviderCallResult> GenerateAsync(
         ModelProfile model,
