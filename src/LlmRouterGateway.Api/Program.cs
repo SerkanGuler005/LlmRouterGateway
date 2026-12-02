@@ -78,3 +78,4 @@ app.MapPost("/v1/admin/simulate-error", (SimulateErrorRequest req, SimulatedMode
 app.Run();
 
 public sealed record SimulateErrorRequest(string ModelId, string? ErrorCode);
+public partial class Program { }

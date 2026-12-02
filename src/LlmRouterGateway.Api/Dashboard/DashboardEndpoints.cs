@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using LlmRouterGateway.Application;
 
 namespace LlmRouterGateway.Api.Dashboard;
 
@@ -12,6 +13,12 @@ public static class DashboardEndpoints
 
         app.MapGet("/v1/activity", (DashboardActivityStore store) =>
             Results.Ok(store.GetRecent()));
+
+        app.MapPost("/v1/circuits/{modelId}/reset", (string modelId, ICircuitBreakerService circuitBreaker) =>
+        {
+            circuitBreaker.Reset(modelId);
+            return Results.Ok(new { modelId, status = "Closed" });
+        });
 
         return app;
     }

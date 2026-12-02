@@ -111,6 +111,27 @@ public sealed class InMemoryCircuitBreakerService(
             entry.LastError);
     }
 
+    public void Reset(string modelId)
+    {
+        if (string.IsNullOrWhiteSpace(modelId))
+        {
+            return;
+        }
+
+        if (!_circuits.TryGetValue(modelId, out var entry))
+        {
+            return;
+        }
+
+        lock (entry.SyncRoot)
+        {
+            entry.Status = CircuitStatus.Closed;
+            entry.ConsecutiveFailures = 0;
+            entry.OpenedAtUtc = null;
+            entry.HalfOpenTrialInFlight = false;
+            entry.LastError = null;
+        }
+    }
     private sealed class CircuitEntry(string modelId)
     {
         public object SyncRoot { get; } = new();

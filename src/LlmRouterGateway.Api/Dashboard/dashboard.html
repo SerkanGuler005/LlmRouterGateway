@@ -391,6 +391,20 @@
 
         <section class="card">
             <h2>Son İstekler Geçmişi</h2>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <div id="activitySummary" class="muted" style="font-size:12px;">
+                    Toplam: 0 | Başarı: %0 | Ort. Süre: 0 ms
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="historyFilterText" type="text" placeholder="Tenant, model veya prompt ara..."
+                           style="width:220px;" oninput="renderHistory()" />
+                    <select id="historyFilterStatus" style="width:120px;" onchange="renderHistory()">
+                        <option value="all">Tümü</option>
+                        <option value="ok">OK</option>
+                        <option value="err">Err</option>
+                    </select>
+                </div>
+            </div>
             <div style="overflow:auto;">
                 <table>
                     <thead>
@@ -414,204 +428,250 @@
     </div>
 
     <script>
-    function setPreset(model, prompt) {
-      document.getElementById('modelSelect').value = model;
-      document.getElementById('promptInput').value = prompt;
-    }
+            function setPreset(model, prompt) {
+              document.getElementById('modelSelect').value = model;
+              document.getElementById('promptInput').value = prompt;
+            }
 
-    function clearResult() {
-      document.getElementById('mModel').textContent = '-';
-      document.getElementById('mTier').textContent = '-';
-      document.getElementById('mScore').textContent = '-';
-      document.getElementById('mSuccess').textContent = '-';
-      document.getElementById('mReason').textContent = '-';
-      document.getElementById('totalElapsed').value = '-';
-      document.getElementById('attemptsBox').innerHTML = '<div class="muted" style="font-size:12px;">Temizlendi.</div>';
-      document.getElementById('outputBox').textContent = 'Henüz çıktı yok.';
-    }
+            function clearResult() {
+              document.getElementById('mModel').textContent = '-';
+              document.getElementById('mTier').textContent = '-';
+              document.getElementById('mScore').textContent = '-';
+              document.getElementById('mSuccess').textContent = '-';
+              document.getElementById('mReason').textContent = '-';
+              document.getElementById('totalElapsed').value = '-';
+              document.getElementById('attemptsBox').innerHTML = '<div class="muted" style="font-size:12px;">Temizlendi.</div>';
+              document.getElementById('outputBox').textContent = 'Henüz çıktı yok.';
+            }
 
-    async function sendCompletion() {
-      const btn = document.getElementById('sendBtn');
-      const live = document.getElementById('liveStatus');
-      btn.disabled = true;
-      live.textContent = 'İstek işleniyor...';
-      const t0 = performance.now();
+            async function sendCompletion() {
+              const btn = document.getElementById('sendBtn');
+              const live = document.getElementById('liveStatus');
+              btn.disabled = true;
+              live.textContent = 'İstek işleniyor...';
+              const t0 = performance.now();
 
-      try {
-        const body = {
-          model: document.getElementById('modelSelect').value,
-          tenantId: document.getElementById('tenantInput').value,
-          prompt: document.getElementById('promptInput').value
-        };
-        const res = await fetch('/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
-        });
-        const data = await res.json();
-        const elapsed = Math.round(performance.now() - t0);
-        document.getElementById('totalElapsed').value = elapsed + ' ms';
-        renderResult(data);
-        await Promise.all([loadCircuits(), loadHistory()]);
-      } catch (err) {
-        document.getElementById('outputBox').textContent = 'Hata: ' + err.message;
-      } finally {
-        btn.disabled = false;
-        live.textContent = 'Güncel: ' + new Date().toLocaleTimeString('tr-TR');
-      }
-    }
+              try {
+                const body = {
+                  model: document.getElementById('modelSelect').value,
+                  tenantId: document.getElementById('tenantInput').value,
+                  prompt: document.getElementById('promptInput').value
+                };
+                const res = await fetch('/v1/chat/completions', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(body)
+                });
+                const data = await res.json();
+                const elapsed = Math.round(performance.now() - t0);
+                document.getElementById('totalElapsed').value = elapsed + ' ms';
+                renderResult(data);
+                await Promise.all([loadCircuits(), loadHistory()]);
+              } catch (err) {
+                document.getElementById('outputBox').textContent = 'Hata: ' + err.message;
+              } finally {
+                btn.disabled = false;
+                live.textContent = 'Güncel: ' + new Date().toLocaleTimeString('tr-TR');
+              }
+            }
 
-    function renderResult(data) {
-      document.getElementById('mModel').textContent = data.selectedModelId ?? '-';
-      document.getElementById('mTier').textContent = data.selectedTier ?? '-';
-      document.getElementById('mScore').textContent = data.complexityScore ?? '-';
-      document.getElementById('mSuccess').innerHTML = data.isSuccess
-        ? '<span class="badge b-ok">Başarılı</span>'
-        : '<span class="badge b-err">Hatalı</span>';
-      document.getElementById('mReason').textContent = data.routingReason ?? '-';
+            function renderResult(data) {
+              document.getElementById('mModel').textContent = data.selectedModelId ?? '-';
+              document.getElementById('mTier').textContent = data.selectedTier ?? '-';
+              document.getElementById('mScore').textContent = data.complexityScore ?? '-';
+              document.getElementById('mSuccess').innerHTML = data.isSuccess
+                ? '<span class="badge b-ok">Başarılı</span>'
+                : '<span class="badge b-err">Hatalı</span>';
+              document.getElementById('mReason').textContent = data.routingReason ?? '-';
 
-      const attempts = Array.isArray(data.attempts) ? data.attempts : [];
-      const attemptsBox = document.getElementById('attemptsBox');
-      if (attempts.length === 0) {
-        attemptsBox.innerHTML = '<div class="muted" style="font-size:12px;">Deneme kaydı yok.</div>';
-      } else {
-        attemptsBox.innerHTML = attempts.map((a, i) => {
-          const badge = a.skippedByCircuitBreaker
-            ? '<span class="badge b-warn">Circuit Skipped</span>'
-            : (a.succeeded ? '<span class="badge b-ok">OK</span>' : '<span class="badge b-err">Fail</span>');
-          const errInfo = a.errorCode || a.errorMessage
-            ? `<div class="muted" style="margin-top:4px;">${a.errorCode ?? ''} ${a.errorMessage ?? ''}</div>`
-            : '';
-          return `
-            <div class="attempt-item">
-              <div>
-                <strong>#${i + 1} ${a.modelId}</strong> <span class="muted">(${a.providerName ?? '-'})</span>
-                ${errInfo}
-              </div>
-              <div style="text-align:right;">
-                ${badge}
-                <div class="muted" style="margin-top:4px;">${a.latencyMs ?? 0} ms</div>
-              </div>
-            </div>`;
-        }).join('');
-      }
+              const attempts = Array.isArray(data.attempts) ? data.attempts : [];
+              const attemptsBox = document.getElementById('attemptsBox');
+              if (attempts.length === 0) {
+                attemptsBox.innerHTML = '<div class="muted" style="font-size:12px;">Deneme kaydı yok.</div>';
+              } else {
+                attemptsBox.innerHTML = attempts.map((a, i) => {
+                  const badge = a.skippedByCircuitBreaker
+                    ? '<span class="badge b-warn">Circuit Skipped</span>'
+                    : (a.succeeded ? '<span class="badge b-ok">OK</span>' : '<span class="badge b-err">Fail</span>');
+                  const errInfo = a.errorCode || a.errorMessage
+                    ? `<div class="muted" style="margin-top:4px;">${a.errorCode ?? ''} ${a.errorMessage ?? ''}</div>`
+                    : '';
+                  return `
+                    <div class="attempt-item">
+                      <div>
+                        <strong>#${i + 1} ${a.modelId}</strong> <span class="muted">(${a.providerName ?? '-'})</span>
+                        ${errInfo}
+                      </div>
+                      <div style="text-align:right;">
+                        ${badge}
+                        <div class="muted" style="margin-top:4px;">${a.latencyMs ?? 0} ms</div>
+                      </div>
+                    </div>`;
+                }).join('');
+              }
 
-      document.getElementById('outputBox').textContent = data.content
-        ? data.content + '\n\n--- JSON ---\n' + JSON.stringify(data, null, 2)
-        : JSON.stringify(data, null, 2);
-    }
+              document.getElementById('outputBox').textContent = data.content
+                ? data.content + '\n\n--- JSON ---\n' + JSON.stringify(data, null, 2)
+                : JSON.stringify(data, null, 2);
+            }
 
-    async function applySimulation() {
-      const modelId = document.getElementById('simModel').value;
-      const rawErr = document.getElementById('simError').value;
-      const errorCode = rawErr === '' ? null : rawErr;
-      const res = await fetch('/v1/admin/simulate-error', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ modelId, errorCode })
-      });
-      const out = await res.json();
-      document.getElementById('simMsg').textContent =
-        `Güncellendi -> Model: ${out.modelId}, ErrorCode: ${out.errorCode ?? 'null'}`;
-    }
+            async function applySimulation() {
+              const modelId = document.getElementById('simModel').value;
+              const rawErr = document.getElementById('simError').value;
+              const errorCode = rawErr === '' ? null : rawErr;
+              const res = await fetch('/v1/admin/simulate-error', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ modelId, errorCode })
+              });
+              const out = await res.json();
+              document.getElementById('simMsg').textContent =
+                `Güncellendi -> Model: ${out.modelId}, ErrorCode: ${out.errorCode ?? 'null'}`;
+            }
 function normalizeCircuitState(rawState) {
-    if (typeof rawState === 'number') {
-        const map = { 0: 'Closed', 1: 'Open', 2: 'HalfOpen' };
-        return map[rawState] ?? `State(${rawState})`;
-    }
-    if (!rawState) return 'Unknown';
-    const s = String(rawState);
-    const lower = s.toLowerCase();
-    if (lower.includes('half')) return 'HalfOpen';
-    if (lower.includes('open')) return 'Open';
-    if (lower.includes('clos')) return 'Closed';
-    return s;
+            if (typeof rawState === 'number') {
+                const map = { 0: 'Closed', 1: 'Open', 2: 'HalfOpen' };
+                return map[rawState] ?? `State(${rawState})`;
+            }
+            if (!rawState) return 'Unknown';
+            const s = String(rawState);
+            const lower = s.toLowerCase();
+            if (lower.includes('half')) return 'HalfOpen';
+            if (lower.includes('open')) return 'Open';
+            if (lower.includes('clos')) return 'Closed';
+            return s;
 }
 
-async function loadCircuits() {
-    const box = document.getElementById('circuitsBox');
+            async function loadCircuits() {
+                        const box = document.getElementById('circuitsBox');
+                        try {
+                            const res = await fetch('/v1/circuits');
+                            if (!res.ok) throw new Error('HTTP ' + res.status);
+                            const items = await res.json();
+                            const list = Array.isArray(items) ? items : Object.values(items);
+                            if (!list.length) {
+                                box.innerHTML = '<div class="muted" style="font-size:12px;">Devre kaydı bulunamadı.</div>';
+                                return;
+                            }
+                            box.innerHTML = list.map(c => {
+                                const rawState = c.status ?? c.Status ?? c.state ?? c.State;
+                                const state = normalizeCircuitState(rawState);
+                                const cls = state === 'Open' ? 'b-err' : (state === 'HalfOpen' ? 'b-warn' : 'b-ok');
+                                const key = c.modelId ?? c.ModelId ?? c.key ?? c.Key ?? '-';
+                                const failures = c.consecutiveFailures ?? c.ConsecutiveFailures ?? 0;
+                                const retryAfter = c.retryAfterUtc ?? c.RetryAfterUtc ?? c.openedAtUtc ?? c.OpenedAtUtc ?? '-';
+                                const lastErr = c.lastError ?? c.LastError;
+                                return `
+                                <div class="cb-card">
+                                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                                    <strong>${escapeHtml(String(key))}</strong>
+                                    <span class="badge ${cls}">${escapeHtml(state)}</span>
+                                    <button class="secondary" style="margin-top:8px;padding:4px 10px;font-size:11px;"
+                            onclick="resetCircuit('${escapeHtml(String(key))}')">Sıfırla</button>
+                                  </div>
+                                  <div class="muted" style="margin-top:6px;">Ardışık Hata: ${escapeHtml(String(failures))}</div>
+                                  <div class="muted">Retry After: ${escapeHtml(String(retryAfter ?? '-'))}</div>
+                                  ${lastErr ? `<div class="muted">Son Hata: ${escapeHtml(String(lastErr))}</div>` : ''}
+                                </div>`;
+                            }).join('');
+                        } catch (err) {
+                            box.innerHTML = `<div class="muted" style="font-size:12px;">Circuit verisi alınamadı (${escapeHtml(err.message)}).</div>`;
+                        }
+            }
+            async function resetCircuit(modelId) {
+            await fetch(`/v1/circuits/${encodeURIComponent(modelId)}/reset`, { method: 'POST' });
+            await loadCircuits();
+            }
+
+async function loadHistory() {
+    const tbody = document.getElementById('historyBody');
     try {
-        const res = await fetch('/v1/circuits');
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const items = await res.json();
-        const list = Array.isArray(items) ? items : Object.values(items);
-        if (!list.length) {
-            box.innerHTML = '<div class="muted" style="font-size:12px;">Devre kaydı bulunamadı.</div>';
-            return;
-        }
-        box.innerHTML = list.map(c => {
-            const rawState = c.status ?? c.Status ?? c.state ?? c.State;
-            const state = normalizeCircuitState(rawState);
-            const cls = state === 'Open' ? 'b-err' : (state === 'HalfOpen' ? 'b-warn' : 'b-ok');
-            const key = c.modelId ?? c.ModelId ?? c.key ?? c.Key ?? '-';
-            const failures = c.consecutiveFailures ?? c.ConsecutiveFailures ?? 0;
-            const retryAfter = c.retryAfterUtc ?? c.RetryAfterUtc ?? c.openedAtUtc ?? c.OpenedAtUtc ?? '-';
-            const lastErr = c.lastError ?? c.LastError;
-            return `
-            <div class="cb-card">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong>${escapeHtml(String(key))}</strong>
-                <span class="badge ${cls}">${escapeHtml(state)}</span>
-              </div>
-              <div class="muted" style="margin-top:6px;">Ardışık Hata: ${escapeHtml(String(failures))}</div>
-              <div class="muted">Retry After: ${escapeHtml(String(retryAfter ?? '-'))}</div>
-              ${lastErr ? `<div class="muted">Son Hata: ${escapeHtml(String(lastErr))}</div>` : ''}
-            </div>`;
-        }).join('');
-    } catch (err) {
-        box.innerHTML = `<div class="muted" style="font-size:12px;">Circuit verisi alınamadı (${escapeHtml(err.message)}).</div>`;
-    }
-}
-
-    async function loadHistory() {
-      const tbody = document.getElementById('historyBody');
-      try {
         const res = await fetch('/v1/activity');
         const items = await res.json();
-        if (!Array.isArray(items) || items.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8" class="muted">Kayıt yok.</td></tr>';
-          return;
-        }
-        tbody.innerHTML = items.map((x, idx) => {
-          const r = x.response ?? {};
-          const ok = r.isSuccess ? '<span class="badge b-ok">OK</span>' : '<span class="badge b-err">Err</span>';
-          const timeStr = new Date(x.timestampUtc).toISOString().substring(11, 19);
-          return `
-            <tr class="clickable" onclick="selectHistory(${idx})">
-              <td>${timeStr}</td>
-              <td>${x.tenantId ?? '-'}</td>
-              <td>${x.requestedModel ?? '-'}</td>
-              <td>${r.selectedModelId ?? '-'}</td>
-              <td>${r.complexityScore ?? '-'}</td>
-              <td>${x.elapsedMs} ms</td>
-              <td>${ok}</td>
-              <td>${escapeHtml(x.promptPreview ?? '')}</td>
-            </tr>`;
-        }).join('');
-        window.__historyItems = items;
-      } catch {
+        window.__historyItems = Array.isArray(items) ? items : [];
+        renderHistory();
+    } catch {
+        window.__historyItems = [];
+        renderHistorySummary([]);
         tbody.innerHTML = '<tr><td colspan="8" class="muted">Geçmiş alınamadı.</td></tr>';
-      }
+    }
+}
+
+function renderHistorySummary(list) {
+    const total = list.length;
+    const okCount = list.filter(x => Boolean(x.response && x.response.isSuccess)).length;
+    const rate = total > 0 ? Math.round((okCount / total) * 100) : 0;
+    const avgMs = total > 0
+        ? Math.round(list.reduce((sum, x) => sum + (Number(x.elapsedMs) || 0), 0) / total)
+        : 0;
+    document.getElementById('activitySummary').textContent =
+        `Toplam: ${total} | Başarı: %${rate} | Ort. Süre: ${avgMs} ms`;
+}
+
+function renderHistory() {
+    const tbody = document.getElementById('historyBody');
+    const items = window.__historyItems || [];
+    const query = (document.getElementById('historyFilterText')?.value || '').trim().toLowerCase();
+    const status = document.getElementById('historyFilterStatus')?.value || 'all';
+
+    const filtered = items.filter(x => {
+        const isOk = Boolean(x.response && x.response.isSuccess);
+        if (status === 'ok' && !isOk) return false;
+        if (status === 'err' && isOk) return false;
+        if (!query) return true;
+        const hay = [
+            x.tenantId,
+            x.requestedModel,
+            x.response?.selectedModelId,
+            x.promptPreview
+        ].filter(Boolean).join(' ').toLowerCase();
+        return hay.includes(query);
+    });
+
+    renderHistorySummary(filtered);
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="muted">Kayıt yok.</td></tr>';
+        return;
     }
 
-    function selectHistory(idx) {
-      const item = (window.__historyItems || [])[idx];
-      if (!item || !item.response) return;
-      document.getElementById('totalElapsed').value = item.elapsedMs + ' ms';
-      renderResult(item.response);
-    }
+    tbody.innerHTML = filtered.map(x => {
+        const originalIdx = items.indexOf(x);
+        const r = x.response ?? {};
+        const ok = r.isSuccess ? '<span class="badge b-ok">OK</span>' : '<span class="badge b-err">Err</span>';
+        const timeStr = new Date(x.timestampUtc).toISOString().substring(11, 19);
+        return `
+      <tr class="clickable" onclick="selectHistory(${originalIdx})">
+        <td>${timeStr}</td>
+        <td>${escapeHtml(String(x.tenantId ?? '-'))}</td>
+        <td>${escapeHtml(String(x.requestedModel ?? '-'))}</td>
+        <td>${escapeHtml(String(r.selectedModelId ?? '-'))}</td>
+        <td>${escapeHtml(String(r.complexityScore ?? '-'))}</td>
+        <td>${escapeHtml(String(x.elapsedMs ?? 0))} ms</td>
+        <td>${ok}</td>
+        <td>${escapeHtml(String(x.promptPreview ?? ''))}</td>
+      </tr>`;
+    }).join('');
+}
 
-    function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-    }
+            function selectHistory(idx) {
+              const item = (window.__historyItems || [])[idx];
+              if (!item || !item.response) return;
+              document.getElementById('totalElapsed').value = item.elapsedMs + ' ms';
+              renderResult(item.response);
+            }
 
-    async function refreshAll() {
-      await Promise.all([loadCircuits(), loadHistory()]);
-      document.getElementById('liveStatus').textContent = 'Güncel: ' + new Date().toLocaleTimeString('tr-TR');
-    }
+            function escapeHtml(str) {
+              return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+            }
 
-    refreshAll();
-    setInterval(loadCircuits, 5000);
+            async function refreshAll() {
+              await Promise.all([loadCircuits(), loadHistory()]);
+              document.getElementById('liveStatus').textContent = 'Güncel: ' + new Date().toLocaleTimeString('tr-TR');
+            }
+
+            refreshAll();
+            setInterval(loadCircuits, 5000);
     </script>
 </body>
 </html>

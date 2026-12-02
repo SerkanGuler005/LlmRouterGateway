@@ -16,6 +16,8 @@ public interface ICircuitBreakerService
 {
     bool CanExecute(string modelId, DateTimeOffset utcNow, out CircuitSnapshot snapshot);
     void RecordSuccess(string modelId);
+    void Reset(string modelId);
+
     void RecordFailure(string modelId, string errorCode, DateTimeOffset utcNow);
     IReadOnlyList<CircuitSnapshot> GetAllSnapshots(DateTimeOffset utcNow);
 }
