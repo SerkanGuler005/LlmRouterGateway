@@ -1,12 +1,13 @@
-﻿namespace LlmRouterGateway.Api.Rag.Models;
+﻿using System.Text.Json.Serialization;
+
+namespace LlmRouterGateway.Api.Rag.Models;
 
 public sealed record DocumentChunk(
     string Id,
     string DocumentId,
     string Content,
-    float[] Embedding,
-    Dictionary<string, string>? Metadata = null);
-
+    [property: JsonIgnore] float[] Embedding,
+    IReadOnlyDictionary<string, string>? Metadata = null);
 public sealed record ScoredChunk(DocumentChunk Chunk, double Score);
 
 public sealed record IngestDocumentRequest(

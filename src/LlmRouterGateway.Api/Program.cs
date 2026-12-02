@@ -8,7 +8,7 @@ using LlmRouterGateway.Domain;
 using LlmRouterGateway.Infrastructure;
 using Microsoft.Extensions.Options;
 using System.Diagnostics;
-
+using System.Text.Encodings.Web;
 var builder = WebApplication.CreateBuilder(args);
 
 var useSimulated = builder.Configuration.GetValue<bool>("GatewayProviders:UseSimulatedProvider");
@@ -37,6 +37,10 @@ builder.Services.AddSingleton<IModelProviderClient>(sp =>
     return options.UseSimulatedProvider
         ? sp.GetRequiredService<SimulatedModelProviderClient>()
         : sp.GetRequiredService<OpenAiCompatibleProviderClient>();
+});
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
 });
 
 builder.Services.AddSingleton<IComplexityAnalyzer, HeuristicComplexityAnalyzer>();

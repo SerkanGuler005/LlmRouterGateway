@@ -87,9 +87,16 @@ public sealed class RagService(
         }
 
         return new RagAskResponse(
-            gatewayResponse.Content,
+           NormalizeAnswerText(gatewayResponse.Content),
             relevantChunks,
             gatewayResponse.SelectedModelId ?? request.TierHint ?? "unknown",
             sw.ElapsedMilliseconds);
+    }
+    private static string NormalizeAnswerText(string text)
+    {
+        return text
+            .Replace('\u202F', ' ') // Narrow No-Break Space
+            .Replace('\u00A0', ' ') // Non-Breaking Space
+            .Trim();
     }
 }
