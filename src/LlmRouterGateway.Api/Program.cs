@@ -1,9 +1,13 @@
-using System.Diagnostics;
 using LlmRouterGateway.Api.Dashboard;
+using LlmRouterGateway.Api.EndPoints;
+using LlmRouterGateway.Api.Rag.Interfaces;
+using LlmRouterGateway.Api.Rag.Prompts;
+using LlmRouterGateway.Api.Rag.Services;
 using LlmRouterGateway.Application;
 using LlmRouterGateway.Domain;
 using LlmRouterGateway.Infrastructure;
 using Microsoft.Extensions.Options;
+using System.Diagnostics;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -40,10 +44,19 @@ builder.Services.AddSingleton<IRoutingPolicy, TieredRoutingPolicy>();
 builder.Services.AddSingleton<ICircuitBreakerService>(_ =>
     new InMemoryCircuitBreakerService(failureThreshold: 2, openDuration: TimeSpan.FromSeconds(20)));
 builder.Services.AddSingleton<LlmRouterService>();
+builder.Services.AddSingleton<ILlmRouterService>(sp => sp.GetRequiredService<LlmRouterService>());
 builder.Services.AddSingleton(TimeProvider.System);
-
+builder.Services.AddSingleton<ITextChunker, RecursiveTextChunker>();
+builder.Services.AddSingleton<IVectorStore, InMemoryVectorStore>();
+builder.Services.AddSingleton<RagPromptBuilder>();
+builder.Services.AddHttpClient<IEmbeddingClient, HttpEmbeddingClient>(client =>
+{
+    var baseUrl = builder.Configuration["Rag:EmbeddingBaseUrl"] ?? "http://localhost:11434";
+    client.BaseAddress = new Uri(baseUrl);
+});
+builder.Services.AddScoped<IRagService, RagService>();
 var app = builder.Build();
-
+app.MapRagEndpoints();
 app.MapDashboardEndpoints();
 
 app.MapPost("/v1/chat/completions", async (
