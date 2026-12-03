@@ -1,3 +1,7 @@
+using LlmRouterGateway.Api.Agent.Interfaces;
+using LlmRouterGateway.Api.Agent.Models;
+using LlmRouterGateway.Api.Agent.Services;
+using LlmRouterGateway.Api.Agent.Tools;
 using LlmRouterGateway.Api.Dashboard;
 using LlmRouterGateway.Api.EndPoints;
 using LlmRouterGateway.Api.Rag.Interfaces;
@@ -42,7 +46,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
 });
-
+builder.Services.AddScoped<IAgentTool, KnowledgeBaseSearchTool>();
+builder.Services.AddScoped<IAgentTool, CircuitStatusTool>();
+builder.Services.AddScoped<AgentToolRegistry>();
+builder.Services.AddScoped<AgentRunner>();
 builder.Services.AddSingleton<IComplexityAnalyzer, HeuristicComplexityAnalyzer>();
 builder.Services.AddSingleton<IRoutingPolicy, TieredRoutingPolicy>();
 builder.Services.AddSingleton<ICircuitBreakerService>(_ =>
@@ -62,7 +69,14 @@ builder.Services.AddScoped<IRagService, RagService>();
 var app = builder.Build();
 app.MapRagEndpoints();
 app.MapDashboardEndpoints();
-
+app.MapPost("/v1/agent/run", async (
+    AgentRunRequest request,
+    AgentRunner runner,
+    CancellationToken ct) =>
+{
+    var result = await runner.RunAsync(request, ct);
+    return Results.Ok(result);
+});
 app.MapPost("/v1/chat/completions", async (
     ChatRequest request,
     LlmRouterService router,
